@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>كاشير سريع</title>
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}
 body{margin:0;background:#eef3f1;color:#222}
@@ -38,7 +38,6 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 <button onclick="showPage('products',this)">المنتجات</button>
 <button onclick="showPage('invoices',this)">الفواتير</button>
 </nav>
-
 <div id="sales" class="page active">
 <div class="card">
 <button class="btn" id="scanBtn" onclick="toggleScan('sales')">📷 تشغيل الكاميرا والمسح المتواصل</button>
@@ -51,7 +50,6 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 <button class="btn" onclick="checkout()">إتمام البيع</button>
 <button class="btn red" onclick="cart=[];render()">تفريغ السلة</button>
 </div>
-
 <div id="products" class="page">
 <div class="card"><h3>إضافة منتج</h3>
 <input id="pName" placeholder="اسم المنتج">
@@ -63,11 +61,9 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 <button class="btn" onclick="saveProduct()">حفظ المنتج</button></div>
 <div class="card"><h3>المنتجات</h3><div id="productList"></div></div>
 </div>
-
 <div id="invoices" class="page">
 <div class="card"><h3>الفواتير</h3><div id="invoiceList"></div></div>
 </div>
-
 <script>
 let products=JSON.parse(localStorage.getItem('products')||'[]');
 let invoices=JSON.parse(localStorage.getItem('invoices')||'[]');
@@ -84,31 +80,20 @@ async function stopScan(){if(scanner&&scanning){try{await scanner.stop()}catch(e
 async function toggleScan(mode){
  if(scanning)return stopScan();
  const readerId=mode==='product'?'readerProduct':'readerSales';
- scanner=new Html5Qrcode(readerId,{formatsToSupport:[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,Html5QrcodeSupportedFormats.CODE_128],useBarCodeDetectorIfSupported:true,verbose:false});
- const config={fps:20,qrbox:{width:Math.min(330,window.innerWidth-50),height:140},aspectRatio:1.777,disableFlip:true};
- const onCode=async code=>{
-   const now=Date.now();
-   if(code===lastCode&&now-lastTime<1500)return;
-   lastCode=code;lastTime=now;beep();
-   if(mode==='product'){pBarcode.value=code;await stopScan();alert('تم مسح الباركود: '+code);}
-   else addByCode(code);
- };
- const tries=[
-   {facingMode:'environment',width:{ideal:1280},height:{ideal:720}},
-   {facingMode:'environment'},
-   {facingMode:'user'}
- ];
- let lastErr=null;
- for(const cam of tries){
-   try{
-     await scanner.start(cam,config,onCode,()=>{});
-     scanning=true;
-     if(mode==='sales')scanBtn.textContent='⏹ إيقاف الكاميرا';
-     return;
-   }catch(e){lastErr=e;try{await scanner.stop()}catch(x){}}
- }
- scanning=false;
- alert('ما اشتغلت الكاميرا: '+(lastErr?lastErr.name+' - '+lastErr.message:''));
+ document.getElementById(readerId).innerHTML='';
+ scanner=new Html5Qrcode(readerId);
+ try{
+  await scanner.start({facingMode:'environment'},{fps:15,qrbox:{width:300,height:140}},
+  async code=>{
+    const now=Date.now();
+    if(code===lastCode&&now-lastTime<1500)return;
+    lastCode=code;lastTime=now;beep();
+    if(mode==='product'){pBarcode.value=code;await stopScan();alert('تم مسح الباركود: '+code);}
+    else addByCode(code);
+  },()=>{});
+  scanning=true;
+  if(mode==='sales')scanBtn.textContent='⏹ إيقاف الكاميرا';
+ }catch(e){scanning=false;alert('ما اشتغلت الكاميرا: '+e);}
 }
 function addByCode(q){
  q=(q||'').trim();if(!q)return;
