@@ -244,5 +244,16 @@ function render(){
 setCur(cur);
 render();
 </script>
-</body>
+<script>
+document.querySelectorAll('.rate')[1].childNodes[0].textContent='🇹🇷 التركي = ';
+document.querySelectorAll('.rate')[1].childNodes[2].textContent=' سوري جديد';
+rateTry.value=localStorage.getItem('trySypRate')||(getRate()/54).toFixed(2);
+getRateTry=function(){return getRate()/(+rateTry.value||2.79)};
+saveRates=function(){
+ localStorage.setItem('usdRate',rate.value);
+ localStorage.setItem('trySypRate',rateTry.value);
+ render();
+};
+render();
+</script></body>
 </html>
