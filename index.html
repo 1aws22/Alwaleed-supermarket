@@ -255,5 +255,45 @@ saveRates=function(){
  render();
 };
 render();
+<script>
+let pendingPhoto='';
+const photoBox=document.createElement('div');
+photoBox.innerHTML='<input type="file" id="pPhoto" accept="image/*" capture="environment"><img id="photoPrev" style="width:90px;height:90px;object-fit:cover;border-radius:10px;display:none">';
+document.querySelector('#products .card').appendChild(photoBox);
+pPhoto.onchange=function(){
+ const f=this.files[0];if(!f)return;
+ const img=new Image();
+ img.onload=function(){
+  const c=document.createElement('canvas');
+  const s=Math.min(1,200/img.width);
+  c.width=img.width*s;c.height=img.height*s;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  pendingPhoto=c.toDataURL('image/jpeg',0.7);
+  photoPrev.src=pendingPhoto;photoPrev.style.display='block';
+ };
+ img.src=URL.createObjectURL(f);
+};
+const gridCard=document.createElement('div');
+gridCard.className='card';
+gridCard.innerHTML='<h3>منتجات بالصور (بلا باركود)</h3><div id="photoGrid" style="display:flex;flex-wrap:wrap;gap:10px"></div>';
+document.querySelector('#sales').insertBefore(gridCard,document.querySelectorAll('#sales .card')[1]);
+function renderGrid(){
+ const list=products.filter(p=>p.photo);
+ photoGrid.innerHTML=list.length?list.map(p=>'<div onclick="addByCode(\''+p.barcode+'\')" style="width:82px;text-align:center;cursor:pointer"><img src="'+p.photo+'" style="width:82px;height:82px;object-fit:cover;border-radius:10px"><div style="font-size:14px;font-weight:bold">'+p.name+'</div><div class="small">'+fmt(Math.round(priceUsd(p)*getRate()))+' ليرة جديدة</div></div>').join(''):'ما في منتجات بالصور لسا';
+}
+const oldRender=render;
+render=function(){oldRender();renderGrid();};
+const oldSaveProduct=saveProduct;
+saveProduct=function(){
+ if(!pBarcode.value.trim()&&pendingPhoto)pBarcode.value='IMG'+Date.now();
+ if(!pName.value.trim()||!pBarcode.value.trim())return alert('اكتب الاسم وامسح الباركود أو صوّر المنتج');
+ const old=editIndex>=0?products[editIndex]:null;
+ const data={name:pName.value.trim(),barcode:pBarcode.value.trim(),priceUsd:toUsd(+pPrice.value||0),qty:+pQty.value||0,photo:pendingPhoto||(old?old.photo:'')};
+ if(editIndex>=0)products[editIndex]=data;else products.push(data);
+ editIndex=-1;pName.value=pBarcode.value=pPrice.value=pQty.value='';
+ pendingPhoto='';photoPrev.style.display='none';pPhoto.value='';
+ saveData();alert('تم حفظ المنتج');
+};
+render();
 </script></body>
 </html>
