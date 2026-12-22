@@ -156,3 +156,93 @@ function exportData(){
  backupText.value=data;backupText.select();
  if(navigator.clipboard)navigator.clipboard.writeText(data);
  alert
+('تم نسخ البيانات. ابعتها واتساب للجهاز التاني والصقها هنيك');
+}
+function importData(){
+ try{
+  const d=JSON.parse(backupText.value.trim());
+  if(!confirm('هاد بيبدل بيانات هالجهاز بالبيانات الملصقة. أكيد؟'))return;
+  products=d.products||[];invoices=d.invoices||[];
+  if(d.usdRate)rate.value=d.usdRate;
+  if(d.usdRateTry)rateTry.value=d.usdRateTry;
+  if(d.cur)setCur(d.cur);
+  saveRates();saveData();
+  alert('تم استيراد البيانات: '+products.length+' منتج');
+ }catch(e){alert('الكود مو صحيح، تأكد إنك لصقتو كامل');}
+}
+function showPage(id,btn){stopScan();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active');render();}
+function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=1200;o.connect(a.destination);o.start();o.stop(a.currentTime+0.12);}catch(e){} if(navigator.vibrate)navigator.vibrate(80);}
+function stopScan(){
+ if(reader){try{reader.reset()}catch(e){} reader=null;}
+ scanning=false;
+ videoSales.style.display='none';videoProduct.style.display='none';
+ scanBtn.textContent='📷 تشغيل الكاميرا والمسح المتواصل';
+}
+async function toggleScan(mode){
+ if(scanning)return stopScan();
+ const video=mode==='product'?videoProduct:videoSales;
+ video.style.display='block';
+ try{
+  const hints=new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  reader=new ZXing.BrowserMultiFormatReader(hints,300);
+  scanning=true;
+  if(mode==='sales')scanBtn.textContent='⏹ إيقاف الكاميرا';
+  await reader.decodeFromConstraints({video:{facingMode:'environment'}},video,(result,err)=>{
+    if(!result)return;
+    const code=result.getText(),now=Date.now();
+    if(code===lastCode&&now-lastTime<1500)return;
+    lastCode=code;lastTime=now;beep();
+    if(mode==='product'){pBarcode.value=code;stopScan();alert('تم مسح الباركود: '+code);}
+    else addByCode(code);
+  });
+ }catch(e){stopScan();alert('ما اشتغلت الكاميرا: '+e);}
+}
+function addByCode(q){
+ q=(q||'').trim();if(!q)return;
+ const p=products.find(x=>x.barcode===q)||products.find(x=>x.name.includes(q));
+ if(!p)return alert('المنتج غير موجود: '+q);
+ const c=cart.find(x=>x.barcode===p.barcode);
+ if(c){if(c.qty>=p.qty)return alert('ما في كمية كافية من '+p.name);c.qty++;}
+ else{if(p.qty<=0)return alert(p.name+' خالص');cart.push({name:p.name,barcode:p.barcode,priceUsd:priceUsd(p),qty:1});}
+ render();
+}
+function saveProduct(){
+ if(!pName.value.trim()||!pBarcode.value.trim())return alert('اكتب الاسم وامسح الباركود');
+ const data={name:pName.value.trim(),barcode:pBarcode.value.trim(),priceUsd:toUsd(+pPrice.value||0),qty:+pQty.value||0};
+ if(editIndex>=0)products[editIndex]=data;else products.push(data);
+ editIndex=-1;pName.value=pBarcode.value=pPrice.value=pQty.value='';
+ saveData();alert('تم حفظ المنتج');
+}
+function editProduct(i){const p=products[i];editIndex=i;pName.value=p.name;pBarcode.value=p.barcode;pPrice.value=(cur==='usd'?priceUsd(p):cur==='try'?priceUsd(p)*getRateTry():priceUsd(p)*getRate()).toFixed(2);pQty.value=p.qty;window.scrollTo(0,0);}
+function deleteProduct(i){if(confirm('حذف المنتج؟')){products.splice(i,1);saveData();}}
+function changeQty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);render();}
+function checkout(){
+ if(!cart.length)return alert('السلة فاضية');
+ const usd=cart.reduce((s,c)=>s+c.priceUsd*c.qty,0);
+ cart.forEach(c=>{const p=products.find(x=>x.barcode===c.barcode);if(p)p.qty-=c.qty;});
+ invoices.unshift({date:new Date().toLocaleString('ar'),items:cart,totalUsd:usd,totalSyp:Math.round(usd*getRate()),totalTry:Math.round(usd*getRateTry()),rate:getRate(),rateTry:getRateTry()});
+ cart=[];saveData();
+ sendLastBtn.style.display='block';
+ printLastBtn.style.display='block';
+ alert('تم البيع: $'+fmt(usd)+' = '+fmt(Math.round(usd*getRate()))+' ليرة جديدة = '+fmt(Math.round(usd*getRateTry()))+' ليرة تركية');
+}
+function render(){
+ const trySyp=getRate()/getRateTry();
+ rateUsdSyp.textContent='💵 1 دولار = '+fmt(getRate())+' سوري جديد';
+ rateTrySyp.textContent='🇹🇷 1 ليرة تركية = '+fmt(trySyp)+' سوري جديد';
+ rate100TrySyp.textContent='🇹🇷 100 ليرة تركية = '+fmt(Math.round(trySyp*100))+' سوري جديد';
+ const usd=cart.reduce((s,c)=>s+c.priceUsd*c.qty,0);
+ totalUsd.textContent='$'+fmt(usd);
+ totalSyp.textContent=fmt(Math.round(usd*getRate()))+' ليرة جديدة';
+ totalTry.textContent=fmt(Math.round(usd*getRateTry()))+' ليرة تركية';
+ cartList.innerHTML=cart.length?cart.map((c,i)=>`<div class="item"><div><b>${c.name}</b><div class="small">$${fmt(c.priceUsd)} × ${c.qty} | ${fmt(Math.round(c.priceUsd*c.qty*getRate()))} ليرة جديدة | ${fmt(Math.round(c.priceUsd*c.qty*getRateTry()))} ليرة تركية</div></div><div class="qty"><button onclick="changeQty(${i},1)">+</button> ${c.qty} <button onclick="changeQty(${i},-1)">-</button></div></div>`).join(''):'السلة فاضية';
+ productList.innerHTML=products.length?products.map((p,i)=>`<div class="item"><div><b>${p.name}</b><div class="small">$${fmt(priceUsd(p))} = ${fmt(Math.round(priceUsd(p)*getRate()))} ليرة جديدة = ${fmt(Math.round(priceUsd(p)*getRateTry()))} ليرة تركية | كمية: ${p.qty}</div></div><div><button onclick="editProduct(${i})">تعديل</button> <button onclick="deleteProduct(${i})">حذف</button></div></div>`).join(''):'ما في منتجات';
+ invoiceList.innerHTML=invoices.length?invoices.map((inv,i)=>`<div class="item"><div><b>$${fmt(inv.totalUsd||0)} = ${fmt(inv.totalSyp||0)} ليرة جديدة = ${fmt(inv.totalTry||0)} ليرة تركية</b><div class="small">${inv.date}<br>${inv.items.map(x=>x.name+' × '+x.qty).join('، ')}</div></div><div><button class="sendBtn" onclick="sendInvoice(${i})">📲 إرسال</button><button class="printBtn" onclick="printInvoice(${i})">🖨 طباعة</button></div></div>`).join(''):'ما في فواتير';
+}
+setCur(cur);
+render();
+</script>
+</body>
+</html>
