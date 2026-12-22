@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>كاشير سريع</title>
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <style>
 *{box-sizing:border-box;font-family:Arial,sans-serif}
 body{margin:0;background:#eef3f1;color:#222}
@@ -23,7 +23,7 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 .row{display:flex;gap:8px}.row input{flex:1}.row button{width:110px}
 .item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
 .small{color:#666;font-size:14px}
-#readerSales,#readerProduct{width:100%;margin-top:10px;border-radius:12px;overflow:hidden}
+video{width:100%;margin-top:10px;border-radius:12px;background:#000;display:none}
 .total{background:#07875f;color:#fff;border-radius:14px;padding:14px;text-align:center}
 .total .usd{font-size:34px;font-weight:bold}
 .total .syp{font-size:26px;font-weight:bold}
@@ -41,7 +41,7 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 <div id="sales" class="page active">
 <div class="card">
 <button class="btn" id="scanBtn" onclick="toggleScan('sales')">📷 تشغيل الكاميرا والمسح المتواصل</button>
-<div id="readerSales"></div>
+<video id="videoSales" playsinline></video>
 <div class="row"><input id="scanInput" placeholder="أو اكتب الباركود / اسم المنتج">
 <button class="btn blue" style="margin:6px 0" onclick="addByCode(scanInput.value);scanInput.value=''">إضافة</button></div>
 </div>
@@ -55,7 +55,7 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 <input id="pName" placeholder="اسم المنتج">
 <div class="row"><input id="pBarcode" placeholder="رقم الباركود" inputmode="numeric">
 <button class="btn blue" style="margin:6px 0" onclick="toggleScan('product')">📷 مسح</button></div>
-<div id="readerProduct"></div>
+<video id="videoProduct" playsinline></video>
 <input id="pPrice" type="number" step="0.01" placeholder="سعر البيع بالدولار $">
 <input id="pQty" type="number" placeholder="الكمية بالمخزن">
 <button class="btn" onclick="saveProduct()">حفظ المنتج</button></div>
@@ -67,7 +67,7 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 <script>
 let products=JSON.parse(localStorage.getItem('products')||'[]');
 let invoices=JSON.parse(localStorage.getItem('invoices')||'[]');
-let cart=[],editIndex=-1,scanner=null,scanning=false,lastCode='',lastTime=0;
+let cart=[],editIndex=-1,reader=null,scanning=false,lastCode='',lastTime=0;
 rate.value=localStorage.getItem('usdRate')||148.5;
 function getRate(){return +rate.value||148.5}
 function saveRate(){localStorage.setItem('usdRate',rate.value);render();}
@@ -76,24 +76,32 @@ function fmt(n){return n.toLocaleString('en-US',{maximumFractionDigits:2})}
 function saveData(){localStorage.setItem('products',JSON.stringify(products));localStorage.setItem('invoices',JSON.stringify(invoices));render();}
 function showPage(id,btn){stopScan();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active');render();}
 function beep(){try{const a=new AudioContext(),o=a.createOscillator();o.frequency.value=1200;o.connect(a.destination);o.start();o.stop(a.currentTime+0.12);}catch(e){} if(navigator.vibrate)navigator.vibrate(80);}
-async function stopScan(){if(scanner&&scanning){try{await scanner.stop()}catch(e){}scanning=false;scanBtn.textContent='📷 تشغيل الكاميرا والمسح المتواصل';}}
+function stopScan(){
+ if(reader){try{reader.reset()}catch(e){} reader=null;}
+ scanning=false;
+ videoSales.style.display='none';videoProduct.style.display='none';
+ scanBtn.textContent='📷 تشغيل الكاميرا والمسح المتواصل';
+}
 async function toggleScan(mode){
  if(scanning)return stopScan();
- const readerId=mode==='product'?'readerProduct':'readerSales';
- document.getElementById(readerId).innerHTML='';
- scanner=new Html5Qrcode(readerId);
+ const video=mode==='product'?videoProduct:videoSales;
+ video.style.display='block';
  try{
-  await scanner.start({facingMode:'environment'},{fps:15,qrbox:{width:300,height:140}},
-  async code=>{
-    const now=Date.now();
-    if(code===lastCode&&now-lastTime<1500)return;
-    lastCode=code;lastTime=now;beep();
-    if(mode==='product'){pBarcode.value=code;await stopScan();alert('تم مسح الباركود: '+code);}
-    else addByCode(code);
-  },()=>{});
+  const hints=new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E,ZXing.BarcodeFormat.CODE_128]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  reader=new ZXing.BrowserMultiFormatReader(hints,300);
   scanning=true;
   if(mode==='sales')scanBtn.textContent='⏹ إيقاف الكاميرا';
- }catch(e){scanning=false;alert('ما اشتغلت الكاميرا: '+e);}
+  await reader.decodeFromConstraints({video:{facingMode:'environment'}},video,(result,err)=>{
+    if(!result)return;
+    const code=result.getText(),now=Date.now();
+    if(code===lastCode&&now-lastTime<1500)return;
+    lastCode=code;lastTime=now;beep();
+    if(mode==='product'){pBarcode.value=code;stopScan();alert('تم مسح الباركود: '+code);}
+    else addByCode(code);
+  });
+ }catch(e){stopScan();alert('ما اشتغلت الكاميرا: '+e);}
 }
 function addByCode(q){
  q=(q||'').trim();if(!q)return;
