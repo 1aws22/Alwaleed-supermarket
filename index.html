@@ -9,8 +9,8 @@
 *{box-sizing:border-box;font-family:Arial,sans-serif}
 body{margin:0;background:#eef3f1;color:#222}
 header{background:#07875f;color:#fff;padding:12px;text-align:center;font-size:22px;font-weight:bold}
-.rate{background:#fff;padding:10px;display:flex;gap:8px;align-items:center;justify-content:center;font-size:16px;flex-wrap:wrap}
-.rate input{width:90px;padding:9px;font-size:19px;text-align:center;border:2px solid #07875f;border-radius:10px}
+.rate{background:#fff;padding:10px;display:flex;gap:8px;align-items:center;justify-content:center;font-size:17px}
+.rate input{width:110px;padding:10px;font-size:20px;text-align:center;border:2px solid #07875f;border-radius:10px}
 nav{display:flex;background:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 6px #0002}
 nav button{flex:1;padding:13px 2px;border:0;background:#fff;font-size:16px}
 nav button.active{background:#07875f;color:#fff;font-weight:bold}
@@ -21,22 +21,23 @@ input{width:100%;padding:13px;margin:6px 0;border:1px solid #ccc;border-radius:1
 .btn{width:100%;padding:15px;border:0;border-radius:10px;background:#07875f;color:#fff;font-size:19px;font-weight:bold;margin-top:8px}
 .btn.blue{background:#1976d2}.btn.red{background:#c62828}
 .row{display:flex;gap:8px}.row input{flex:1}.row button{width:110px}
+.cur{display:flex;gap:8px;margin:8px 0}
+.cur button{flex:1;padding:12px;border:2px solid #07875f;border-radius:10px;background:#fff;font-size:16px;font-weight:bold}
+.cur button.active{background:#07875f;color:#fff}
 .item{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:10px 0}
 .small{color:#666;font-size:14px}
 video{width:100%;margin-top:10px;border-radius:12px;background:#000;display:none}
 .total{background:#07875f;color:#fff;border-radius:14px;padding:14px;text-align:center}
 .total .usd{font-size:34px;font-weight:bold}
-.total .syp{font-size:25px;font-weight:bold}
-.total .try{font-size:25px;font-weight:bold;color:#ffe082}
+.total .syp{font-size:26px;font-weight:bold}
+.total .try{font-size:26px;font-weight:bold;color:#ffe082}
 .qty button{width:36px;height:36px;border:0;border-radius:8px;background:#07875f;color:#fff;font-size:19px}
 </style>
 </head>
 <body>
 <header>كاشير سريع</header>
-<div class="rate">
-<span>💵 الدولار = <input id="rate" type="number" step="0.5" oninput="saveRates()"> سوري جديد</span>
-<span>💵 الدولار = <input id="rateTry" type="number" step="0.1" oninput="saveRates()"> تركي ₺</span>
-</div>
+<div class="rate">💵 الدولار = <input id="rate" type="number" step="0.5" oninput="saveRates()"> ليرة جديدة</div>
+<div class="rate">💵 الدولار = <input id="rateTry" type="number" step="0.1" oninput="saveRates()"> ليرة تركية</div>
 <nav>
 <button class="active" onclick="showPage('sales',this)">الكاشير</button>
 <button onclick="showPage('products',this)">المنتجات</button>
@@ -52,8 +53,8 @@ video{width:100%;margin-top:10px;border-radius:12px;background:#000;display:none
 <div class="card"><h3>السلة</h3><div id="cartList">السلة فاضية</div></div>
 <div class="total">
 <div class="usd" id="totalUsd">$0</div>
-<div class="syp" id="totalSyp">0 ليرة سورية جديدة</div>
-<div class="try" id="totalTry">0 ليرة تركية ₺</div>
+<div class="syp" id="totalSyp">0 ليرة جديدة</div>
+<div class="try" id="totalTry">0 ليرة تركية</div>
 </div>
 <button class="btn" onclick="checkout()">إتمام البيع</button>
 <button class="btn red" onclick="cart=[];render()">تفريغ السلة</button>
@@ -64,6 +65,11 @@ video{width:100%;margin-top:10px;border-radius:12px;background:#000;display:none
 <div class="row"><input id="pBarcode" placeholder="رقم الباركود" inputmode="numeric">
 <button class="btn blue" style="margin:6px 0" onclick="toggleScan('product')">📷 مسح</button></div>
 <video id="videoProduct" playsinline></video>
+<div class="cur">
+<button id="curUsd" class="active" onclick="setCur('usd')">💵 دولار</button>
+<button id="curTry" onclick="setCur('try')">🇹🇷 تركي</button>
+<button id="curSyp" onclick="setCur('syp')">🇸🇾 ليرة جديدة</button>
+</div>
 <input id="pPrice" type="number" step="0.01" placeholder="سعر البيع بالدولار $">
 <input id="pQty" type="number" placeholder="الكمية بالمخزن">
 <button class="btn" onclick="saveProduct()">حفظ المنتج</button></div>
@@ -75,12 +81,20 @@ video{width:100%;margin-top:10px;border-radius:12px;background:#000;display:none
 <script>
 let products=JSON.parse(localStorage.getItem('products')||'[]');
 let invoices=JSON.parse(localStorage.getItem('invoices')||'[]');
-let cart=[],editIndex=-1,reader=null,scanning=false,lastCode='',lastTime=0;
+let cart=[],editIndex=-1,reader=null,scanning=false,lastCode='',lastTime=0,cur='usd';
 rate.value=localStorage.getItem('usdRate')||152.5;
 rateTry.value=localStorage.getItem('usdRateTry')||51.5;
 function getRate(){return +rate.value||152.5}
 function getRateTry(){return +rateTry.value||51.5}
 function saveRates(){localStorage.setItem('usdRate',rate.value);localStorage.setItem('usdRateTry',rateTry.value);render();}
+function setCur(c){
+ cur=c;
+ curUsd.classList.toggle('active',c==='usd');
+ curTry.classList.toggle('active',c==='try');
+ curSyp.classList.toggle('active',c==='syp');
+ pPrice.placeholder=c==='usd'?'سعر البيع بالدولار $':c==='try'?'سعر البيع بالليرة التركية':'سعر البيع بالليرة الجديدة';
+}
+function toUsd(v){return cur==='usd'?v:cur==='try'?v/getRateTry():v/getRate()}
 function priceUsd(p){return p.priceUsd!==undefined?p.priceUsd:(p.sell<1000?p.sell:p.sell/getRate())}
 function fmt(n){return n.toLocaleString('en-US',{maximumFractionDigits:2})}
 function saveData(){localStorage.setItem('products',JSON.stringify(products));localStorage.setItem('invoices',JSON.stringify(invoices));render();}
@@ -124,12 +138,12 @@ function addByCode(q){
 }
 function saveProduct(){
  if(!pName.value.trim()||!pBarcode.value.trim())return alert('اكتب الاسم وامسح الباركود');
- const data={name:pName.value.trim(),barcode:pBarcode.value.trim(),priceUsd:+pPrice.value||0,qty:+pQty.value||0};
+ const data={name:pName.value.trim(),barcode:pBarcode.value.trim(),priceUsd:toUsd(+pPrice.value||0),qty:+pQty.value||0};
  if(editIndex>=0)products[editIndex]=data;else products.push(data);
  editIndex=-1;pName.value=pBarcode.value=pPrice.value=pQty.value='';
  saveData();alert('تم حفظ المنتج');
 }
-function editProduct(i){const p=products[i];editIndex=i;pName.value=p.name;pBarcode.value=p.barcode;pPrice.value=priceUsd(p).toFixed(2);pQty.value=p.qty;window.scrollTo(0,0);}
+function editProduct(i){const p=products[i];editIndex=i;setCur('usd');pName.value=p.name;pBarcode.value=p.barcode;pPrice.value=priceUsd(p).toFixed(2);pQty.value=p.qty;window.scrollTo(0,0);}
 function deleteProduct(i){if(confirm('حذف المنتج؟')){products.splice(i,1);saveData();}}
 function changeQty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);render();}
 function checkout(){
@@ -138,16 +152,16 @@ function checkout(){
  cart.forEach(c=>{const p=products.find(x=>x.barcode===c.barcode);if(p)p.qty-=c.qty;});
  invoices.unshift({date:new Date().toLocaleString('ar'),items:cart,totalUsd:usd,totalSyp:Math.round(usd*getRate()),totalTry:Math.round(usd*getRateTry()),rate:getRate(),rateTry:getRateTry()});
  cart=[];saveData();
- alert('تم البيع: $'+fmt(usd)+' = '+fmt(Math.round(usd*getRate()))+' سوري جديد = '+fmt(Math.round(usd*getRateTry()))+' تركي');
+ alert('تم البيع: $'+fmt(usd)+' = '+fmt(Math.round(usd*getRate()))+' ليرة جديدة = '+fmt(Math.round(usd*getRateTry()))+' ليرة تركية');
 }
 function render(){
  const usd=cart.reduce((s,c)=>s+c.priceUsd*c.qty,0);
  totalUsd.textContent='$'+fmt(usd);
- totalSyp.textContent=fmt(Math.round(usd*getRate()))+' ليرة سورية جديدة';
- totalTry.textContent=fmt(Math.round(usd*getRateTry()))+' ليرة تركية ₺';
- cartList.innerHTML=cart.length?cart.map((c,i)=>`<div class="item"><div><b>${c.name}</b><div class="small">$${fmt(c.priceUsd)} × ${c.qty} = $${fmt(c.priceUsd*c.qty)} | ${fmt(Math.round(c.priceUsd*c.qty*getRate()))} سوري | ${fmt(Math.round(c.priceUsd*c.qty*getRateTry()))} تركي</div></div><div class="qty"><button onclick="changeQty(${i},1)">+</button> ${c.qty} <button onclick="changeQty(${i},-1)">-</button></div></div>`).join(''):'السلة فاضية';
- productList.innerHTML=products.length?products.map((p,i)=>`<div class="item"><div><b>${p.name}</b><div class="small">$${fmt(priceUsd(p))} = ${fmt(Math.round(priceUsd(p)*getRate()))} سوري = ${fmt(Math.round(priceUsd(p)*getRateTry()))} تركي | كمية: ${p.qty}</div></div><div><button onclick="editProduct(${i})">تعديل</button> <button onclick="deleteProduct(${i})">حذف</button></div></div>`).join(''):'ما في منتجات';
- invoiceList.innerHTML=invoices.length?invoices.map(i=>`<div class="item"><div><b>$${fmt(i.totalUsd||i.total||0)} = ${fmt(i.totalSyp||0)} سوري = ${fmt(i.totalTry||0)} تركي</b><div class="small">${i.date} | صرف السوري: ${i.rate||'-'} | صرف التركي: ${i.rateTry||'-'}<br>${i.items.map(x=>x.name+' × '+x.qty).join('، ')}</div></div></div>`).join(''):'ما في فواتير';
+ totalSyp.textContent=fmt(Math.round(usd*getRate()))+' ليرة جديدة';
+ totalTry.textContent=fmt(Math.round(usd*getRateTry()))+' ليرة تركية';
+ cartList.innerHTML=cart.length?cart.map((c,i)=>`<div class="item"><div><b>${c.name}</b><div class="small">$${fmt(c.priceUsd)} × ${c.qty} = $${fmt(c.priceUsd*c.qty)} | ${fmt(Math.round(c.priceUsd*c.qty*getRate()))} ليرة جديدة | ${fmt(Math.round(c.priceUsd*c.qty*getRateTry()))} ليرة تركية</div></div><div class="qty"><button onclick="changeQty(${i},1)">+</button> ${c.qty} <button onclick="changeQty(${i},-1)">-</button></div></div>`).join(''):'السلة فاضية';
+ productList.innerHTML=products.length?products.map((p,i)=>`<div class="item"><div><b>${p.name}</b><div class="small">$${fmt(priceUsd(p))} = ${fmt(Math.round(priceUsd(p)*getRate()))} ليرة جديدة = ${fmt(Math.round(priceUsd(p)*getRateTry()))} ليرة تركية | كمية: ${p.qty}</div></div><div><button onclick="editProduct(${i})">تعديل</button> <button onclick="deleteProduct(${i})">حذف</button></div></div>`).join(''):'ما في منتجات';
+ invoiceList.innerHTML=invoices.length?invoices.map(i=>`<div class="item"><div><b>$${fmt(i.totalUsd||i.total||0)} = ${fmt(i.totalSyp||0)} ليرة جديدة = ${fmt(i.totalTry||0)} ليرة تركية</b><div class="small">${i.date} | الصرف: ${i.rate||'-'} | صرف التركي: ${i.rateTry||'-'}<br>${i.items.map(x=>x.name+' × '+x.qty).join('، ')}</div></div></div>`).join(''):'ما في فواتير';
 }
 render();
 </script>
