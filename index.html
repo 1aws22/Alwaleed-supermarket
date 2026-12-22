@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>سوبر ماركت الوليد</title>
+<script src="https://unpkg.com/html5-qrcode"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial;background:#f1f4f8;color:#222}
@@ -198,7 +199,7 @@ productList.innerHTML=list.map(p=>`
 <div class="product">
 <div><b>${p.name}</b>
 <small>الباركود: ${p.barcode||'-'}</small>
-<small>السعر: ${money(p.price)} | الكمية: ${p.stock}</small>
+<small>السعر: ${money(p.price)} | الكمية: ${Number(p.stock)||0}</small>
 </div>
 <div>
 <button onclick="editProduct(${p.id})">تعديل</button>
@@ -335,54 +336,33 @@ ${s.items.map(i=>`<p>${i.name} × ${i.qty} = ${money(i.price*i.qty)}</p>`).join(
 function updateHome(){
 countProducts.textContent=products.length;
 countSales.textContent=sales.length;
-totalSales.textContent=money(sales.reduce((a,s)=>a+s.total,0));
-stockCount.textContent=products.reduce((a,p)=>a+p.stock,0);
+totalSales.textContent=money(sales.reduce((a,s)=>a+(Number(s.total)||0),0));
+stockCount.textContent=products.reduce((a,p)=>a+(Number(p.stock)||0),0);
 }
 
 async function startCamera(){
-if(!('BarcodeDetector' in window)){
-cameraStatus.textContent='المتصفح لا يدعم قارئ الباركود المدمج. يمكنك استخدام البحث اليدوي.';
-return;
-}
-try{
-let detector=new BarcodeDetector({
-formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39']
-});
-let stream=await navigator.mediaDevices.getUserMedia({
-video:{facingMode:'environment'}
-});
-let video=document.createElement('video');
-video.srcObject=stream;
-video.autoplay=true;
-video.playsInline=true;
-video.style.width='100%';
-reader.innerHTML='';
-reader.appendChild(video);
-camera={stream,video};
+if(camera)return;
 cameraStatus.textContent='وجّه الكاميرا نحو الباركود';
-
-async function scan(){
-if(!camera)return;
+camera=new Html5Qrcode('reader');
 try{
-let codes=await detector.detect(video);
-if(codes.length){
-scanInput.value=codes[0].rawValue;
-stopCamera();
+await camera.start(
+{facingMode:'environment'},
+{fps:10,qrbox:{width:250,height:150}},
+async code=>{
+scanInput.value=code;
+await stopCamera();
 searchProduct();
-return;
 }
-}catch(e){}
-if(camera)requestAnimationFrame(scan);
-}
-video.onloadedmetadata=()=>scan();
+);
 }catch(e){
+camera=null;
 cameraStatus.textContent='تعذر تشغيل الكاميرا. تأكد من السماح باستخدام الكاميرا وفتح التطبيق عبر HTTPS.';
 }
 }
 
-function stopCamera(){
+async function stopCamera(){
 if(camera){
-camera.stream.getTracks().forEach(t=>t.stop());
+try{await camera.stop();}catch(e){}
 camera=null;
 reader.innerHTML='';
 cameraStatus.textContent='تم إيقاف الكاميرا';
