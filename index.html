@@ -243,8 +243,7 @@ function render(){
 }
 setCur(cur);
 render();
-</script>
-<script>
+</script><script>
 document.querySelectorAll('.rate')[1].childNodes[0].textContent='🇹🇷 التركي = ';
 document.querySelectorAll('.rate')[1].childNodes[2].textContent=' سوري جديد';
 rateTry.value=localStorage.getItem('trySypRate')||(getRate()/54).toFixed(2);
@@ -254,8 +253,7 @@ saveRates=function(){
  localStorage.setItem('trySypRate',rateTry.value);
  render();
 };
-render();
-<script>
+render();</script><script>
 let pendingPhoto='';
 const photoBox=document.createElement('div');
 photoBox.innerHTML='<input type="file" id="pPhoto" accept="image/*" capture="environment"><img id="photoPrev" style="width:90px;height:90px;object-fit:cover;border-radius:10px;display:none">';
