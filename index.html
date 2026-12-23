@@ -293,5 +293,18 @@ saveProduct=function(){
  saveData();alert('تم حفظ المنتج');
 };
 render();
+</script><script>
+let torchOn=false;
+function toggleTorch(){
+ const v=document.querySelector('#reader video');
+ if(!v||!v.srcObject)return alert('شغّل المسح بالأول');
+ const track=v.srcObject.getVideoTracks()[0];
+ torchOn=!torchOn;
+ track.applyConstraints({advanced:[{torch:torchOn,focusMode:'continuous'}]}).catch(()=>alert('الفلاش ما اشتغل بهالموبايل'));
+}
+const torchBtn=document.createElement('button');
+torchBtn.textContent='🔦 فلاش';
+torchBtn.onclick=toggleTorch;
+document.querySelectorAll('#sales .card')[1].appendChild(torchBtn);
 </script></body>
 </html>
