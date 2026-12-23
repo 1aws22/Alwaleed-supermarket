@@ -296,7 +296,7 @@ render();
 </script><script>
 let torchOn=false;
 function toggleTorch(){
- const v=document.querySelector('#reader video');
+ const v=document.querySelector('video');
  if(!v||!v.srcObject)return alert('شغّل المسح بالأول');
  const track=v.srcObject.getVideoTracks()[0];
  torchOn=!torchOn;
